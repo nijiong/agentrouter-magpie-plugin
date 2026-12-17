@@ -11,10 +11,10 @@ import { usageOf, checkinOf } from "./account-services.mjs";
 
 const PROVIDER = "agentrouter";
 
-// 模型由厂商列出，这里只是在登录前展示的内容及每个列出模型的形状（上下文、工具调用）。
+// 模型由厂商列出，这里只是在登录前展示的内容及每个列出模型的形状（工具调用）。
+// 上下文窗口与输出上限由 magpie 或 agent 自行决定，本插件不再声明 limit。
 const MODEL_SHAPE = {
   name: undefined,
-  limit: { context: 300000, output: 128000 },
   tool_call: true,
   reasoning: true,
 };
@@ -59,10 +59,6 @@ async function modelsOf(provider, { auth } = {}) {
       out[m.id] = {
         ...MODEL_SHAPE,
         name: m.name ?? m.display_name ?? m.id,
-        limit: {
-          context: Number(m.context_length ?? m.context_window ?? MODEL_SHAPE.limit.context) || MODEL_SHAPE.limit.context,
-          output: Number(m.max_output_tokens ?? m.max_tokens ?? MODEL_SHAPE.limit.output) || MODEL_SHAPE.limit.output,
-        },
         ...(m.supported_endpoint_types?.length ? { endpoints: m.supported_endpoint_types } : {}),
         // 厂商对其 Responses API 报作 "openai"，网关据此理解该模型所说的协议。
         responses: true,

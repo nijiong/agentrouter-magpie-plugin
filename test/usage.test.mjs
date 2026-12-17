@@ -82,14 +82,25 @@ test('A retired model is never advertised back, whichever path lists it', async 
   const declared = Object.keys(config.provider.agentrouter.models);
   assert.deepEqual(declared, ['gpt-5.6-sol', 'gpt-6-astra', 'gpt-6.1-sol']);
   for (const id of retired) assert.ok(!declared.includes(id), `${id} must not be declared`);
+  // 上下文窗口由 magpie 或 agent 决定，插件声明的模型不再带 limit。
+  for (const id of declared) assert.equal(config.provider.agentrouter.models[id].limit, undefined);
 
   // 尚无账号：无法询问厂商列表，行上保留插件的列表而非行自身的。
   const row = { models: { 'claude-opus-5': { name: 'x' }, 'gpt-6-astra': { name: 'y' } } };
   const listed = await plugin.provider.models(row);
   for (const id of retired) assert.ok(!(id in listed), `${id} must not be listed`);
 
-  // 厂商拒绝提供列表：答案相同，仍是插件的列表。
+  // 厂商返回 context_length 等字段时，插件也不把它转成上下文窗口声明。
   const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ data: [{ id: 'gpt-6-astra', context_length: 100000, max_output_tokens: 8000 }] });
+  try {
+    const fetched = await plugin.provider.models(row, { auth: { key: 'sk-example' } });
+    assert.equal(fetched['gpt-6-astra'].limit, undefined);
+  } finally {
+    globalThis.fetch = original;
+  }
+
+  // 厂商拒绝提供列表：答案相同，仍是插件的列表。
   globalThis.fetch = async () => new Response('nope', { status: 500 });
   try {
     const fell = await plugin.provider.models(row, { auth: { key: 'sk-example' } });
